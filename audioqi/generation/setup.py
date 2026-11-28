@@ -494,8 +494,30 @@ def prebuilt_available(target: Path | None = None) -> bool:
 
 
 def is_prebuilt(target: Path | None = None) -> bool:
-    """Whether the engine in ``target`` is the prebuilt one (not built on this computer)."""
-    return bool(_prebuilt_manifest(target or settings.engine_dir()))
+    """Whether the engine that runs is the prebuilt one in ``target`` (not built on this
+    computer, and no engine update built from source runs in its place)."""
+    target = target or settings.engine_dir()
+    return bool(_prebuilt_manifest(target)) and _engine_update(target) is None
+
+
+def _engine_update(target: Path) -> Path | None:
+    """The engine update (Models & engines, built from source) that runs instead of the
+    engine in ``target``: an active update always takes the main engine's place."""
+    if target != settings.default_engine_dir():
+        return None
+    from audioqi.generation import local_runtimes
+
+    return local_runtimes.active("acestep_local")
+
+
+def _retire_engine_update(target: Path) -> bool:
+    """Make the prebuilt engine the one that runs. The update's files stay; installing an
+    update again makes it the running engine once more."""
+    if _engine_update(target) is None:
+        return False
+    from audioqi.generation import local_runtimes
+
+    return local_runtimes.deactivate("acestep_local")
 
 
 def engine_download_bytes() -> int:
@@ -740,6 +762,8 @@ def install(report: Report, *, writer: bool = False) -> None:
     packages = prebuilt_packages(target)
     if packages is not None:
         _install_prebuilt(target, packages, report)
+        # Also when the prebuilt engine was already there: an update could still be running.
+        _retire_engine_update(target)
     else:
         if _prebuilt_manifest(target):
             # Built from source on purpose: the prebuilt engine would otherwise run instead.
@@ -872,6 +896,9 @@ def _main(argv: list[str] | None = None) -> int:
             # finds the graphics card by itself and needs no build tools.
             try:
                 _install_prebuilt(settings.engine_dir(), packages, _console_report())
+                if _retire_engine_update(settings.engine_dir()):
+                    # An update may have kept its own copy of the models.
+                    _download_models(settings.engine_dir(), _console_report())
             except SetupError as exc:
                 print(f"The prebuilt engine was not installed: {exc}", file=sys.stderr)
                 print("The engine that was already installed is kept.", file=sys.stderr)

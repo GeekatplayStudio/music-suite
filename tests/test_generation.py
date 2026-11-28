@@ -1718,6 +1718,66 @@ def test_complete_install_moves_a_source_build_to_the_prebuilt_engine(
     assert setup.main(["--yes"]) == 0 and moved == [["engine"]]
 
 
+def _engine_update() -> Path:
+    """An engine update built from source (Models & engines), set as the one that runs."""
+    from audioqi.generation import local_runtimes
+
+    folder = local_runtimes.home("acestep_local") / "build-update"
+    (folder / "source" / "build").mkdir(parents=True)
+    (folder / "source" / "build" / "ace-server.exe").write_bytes(b"update")
+    (folder / "source" / "music-suite-backend.json").write_text('{"backend": "cpu"}')
+    (folder / "revision").write_text("b" * 40)
+    (folder / "manifest.json").write_text("{}")
+    (folder.parent / "active").write_text(folder.name)
+    assert local_runtimes.active("acestep_local") == folder
+    return folder
+
+
+def test_switching_to_the_prebuilt_engine_turns_off_an_engine_update(prebuilt, monkeypatch) -> None:
+    """An active update always runs in the main engine's place, so "Use the graphics card"
+    did nothing while one was installed: the prebuilt engine was there but never ran."""
+    from audioqi.generation import local_runtimes
+
+    target = settings.default_engine_dir()
+    monkeypatch.setattr(setup, "_download_models", lambda *_a, **_k: None)
+    setup._install_prebuilt(target, ["engine", "cuda"], lambda *_a: None)
+    update = _engine_update()
+    # The update runs, so the switch is offered again rather than claiming the prebuilt engine.
+    assert not setup.is_prebuilt()
+    assert engine.install_status()["backend"] == "cpu"
+    setup.install(lambda *_a: None)
+    assert local_runtimes.active("acestep_local") is None
+    assert setup.is_prebuilt() and engine.install_status()["backend"] == "cuda"
+    assert (update / "source" / "build" / "ace-server.exe").is_file()  # Its files are kept.
+    assert len(prebuilt["fetched"]) == 2  # The prebuilt engine was not downloaded again.
+
+
+def test_complete_install_turns_off_an_engine_update_and_fetches_the_models(
+    installed_engine, monkeypatch
+) -> None:
+    """An update can keep its own copy of the models; the main engine needs them too."""
+    from audioqi.generation import local_runtimes
+
+    steps: list[str] = []
+    monkeypatch.setattr(setup, "prebuilt_packages", lambda *_a: ["engine"])
+    monkeypatch.setattr(setup, "prebuilt_current", lambda *_a: False)
+    monkeypatch.setattr(setup, "_install_prebuilt", lambda *_a: steps.append("engine"))
+    monkeypatch.setattr(setup, "_download_models", lambda *_a, **_k: steps.append("models"))
+    monkeypatch.setattr(setup, "editing_ready", lambda: True)
+    _engine_update()
+    assert setup.main(["--yes"]) == 0
+    assert steps == ["engine", "models"]
+    assert local_runtimes.active("acestep_local") is None
+
+
+def test_engine_updates_list_the_prebuilt_engine_without_a_git_checkout(prebuilt) -> None:
+    from audioqi.generation import local_runtimes
+
+    setup._install_prebuilt(settings.default_engine_dir(), ["engine"], lambda *_a: None)
+    row = next(r for r in local_runtimes.inventory() if r["id"] == "acestep_local")
+    assert row["revision"] == setup.ENGINE_COMMIT
+
+
 def test_installer_offers_the_editing_model_once(installed_engine, monkeypatch, capsys) -> None:
     monkeypatch.setattr(setup.sys, "stdin", _Tty())
     monkeypatch.setattr("builtins.input", lambda _prompt: "n")

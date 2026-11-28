@@ -204,6 +204,17 @@ def active(key: str) -> Path | None:
     return None
 
 
+def deactivate(key: str) -> bool:
+    """Stop using the installed update, so the main install runs again. Its files are kept."""
+    marker = home(key) / "active"
+    if not marker.is_file():
+        return False
+    marker.unlink()
+    with _LOCK:
+        _checks.pop(key, None)
+    return True
+
+
 def executable(folder: Path, name: str) -> Path:
     if os.name == "nt":
         return folder / "env" / "Scripts" / (name + ".exe")
@@ -234,7 +245,12 @@ def inventory(check: bool = False) -> list[dict]:
             base = settings.engine_dir()
             if base != settings.default_engine_dir() or not engine.binary_path(base):
                 continue
-            revision = revision or setup._git(["rev-parse", "HEAD"], base)
+            # The prebuilt engine comes without a Git checkout; its package names the commit.
+            revision = (
+                revision
+                or setup._prebuilt_manifest(base).get("commit")
+                or setup._git(["rev-parse", "HEAD"], base)
+            )
             if not revision:
                 continue
         with _LOCK:
