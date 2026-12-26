@@ -76,6 +76,8 @@ interface MasterMeters {
 
 interface Mixer {
   signature: string;
+  /** Unplug it from the speakers. The browser runs whatever is still connected to them, for ever. */
+  release: () => void;
   tracks: Map<string, TrackNodes>;
   buses: Map<string, BusNodes>;
   master: GainNode;
@@ -485,6 +487,16 @@ function buildMixer(
     }
     meters = { left, right, loudness };
   }
+  const release = () => {
+    const meter = meters?.loudness;
+    if (meter) {
+      meter.port.onmessage = null;
+      meter.disconnect();
+    }
+    master.disconnect();
+    for (const stage of limiter ?? []) stage.disconnect();
+    output.disconnect();
+  };
 
   const buses = new Map<string, BusNodes>();
   if (!onlyTrackId) {
@@ -566,7 +578,7 @@ function buildMixer(
     applyMute(nodes, onlyTrackId ? { ...track, mute: false, solo: false } : track, anySolo, 0, true);
     tracks.set(track.id, nodes);
   }
-  return { signature: mixerSignature(state, worklets, onlyTrackId), tracks, buses, master, limiter, meters };
+  return { signature: mixerSignature(state, worklets, onlyTrackId), release, tracks, buses, master, limiter, meters };
 }
 
 function envelopeAt(clip: Clip, local: number): number {
@@ -1065,7 +1077,7 @@ export class EditorEngine {
   private rebuild(): void {
     const ctx = this.context();
     this.stopSources();
-    this.mixer?.master.disconnect();
+    this.mixer?.release();
     this.mixer = this.build(ctx);
     if (this.playing) this.reschedule();
     else this.writeAutomation(this.parked, ctx.currentTime, true);
@@ -1133,7 +1145,7 @@ export class EditorEngine {
     if (ctx.state !== "running") await ctx.resume();
     this.workletsReady = await this.loadWorklets(ctx);
     if (!this.mixer || this.mixer.signature !== mixerSignature(this.state, this.workletsReady)) {
-      this.mixer?.master.disconnect();
+      this.mixer?.release();
       this.mixer = this.build(ctx);
     }
     // Integrated loudness and the true-peak hold describe one playback pass.
@@ -1670,19 +1682,21 @@ export class EditorEngine {
    * Render the mix with the same graph used for playback. Optionally one track on
    * its own, and optionally only a time range.
    */
-  async render(options: { trackId?: string; range?: TimeRange | null } = {}): Promise<AudioBuffer> {
-    const total = projectDuration(this.state);
+  async render(options: { trackId?: string; range?: TimeRange | null; state?: ProjectState } = {}): Promise<AudioBuffer> {
+    // One version of the session for the whole render, whatever is edited meanwhile.
+    const state = options.state ?? this.state;
+    const total = projectDuration(state);
     if (total <= 0) throw new Error("There is nothing on the timeline to export.");
     const range = options.range && options.range.end > options.range.start ? options.range : null;
     const start = range ? range.start : 0;
-    const length = range ? range.end - range.start : total + tailSeconds(this.state);
+    const length = range ? range.end - range.start : total + tailSeconds(state);
     const frames = Math.max(1, Math.ceil(length * ENGINE_SAMPLE_RATE));
     const offline = new OfflineAudioContext(2, frames, ENGINE_SAMPLE_RATE);
-    const mixer = buildMixer(offline, this.state, false, await this.loadWorklets(offline), options.trackId);
+    const mixer = buildMixer(offline, state, false, await this.loadWorklets(offline), options.trackId);
     // In-browser plugins are re-created on the export context with their current settings.
     this.renderWarnings = [];
     const offlinePlugins = new Map<string, { instance: WamInstance }>();
-    for (const track of this.state.tracks) {
+    for (const track of state.tracks) {
       if (!track.wam || !mixer.tracks.has(track.id)) continue;
       try {
         const settings = (await this.wamState(track.id)) ?? track.wam.state;
@@ -1692,16 +1706,19 @@ export class EditorEngine {
       }
     }
     this.attachInserts(mixer, offlinePlugins);
-    for (const track of this.state.tracks) {
+    for (const track of state.tracks) {
       const nodes = mixer.tracks.get(track.id);
       if (nodes) scheduleTrackAutomation(nodes, track, start, 0, true);
     }
-    scheduleClips(offline, this.state, mixer, this.lookup, start, 0);
+    scheduleClips(offline, state, mixer, this.lookup, start, 0);
     return offline.startRendering();
   }
 
   dispose(): void {
     this.pause();
+    // Leaving in the middle of a recording must not leave the microphone on.
+    for (const track of this.recording?.stream.getTracks() ?? []) track.stop();
+    this.recording = null;
     void this.ctx?.close();
     this.ctx = null;
     this.mixer = null;

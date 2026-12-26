@@ -91,7 +91,11 @@ def _ffprobe_payload(path: Path) -> dict[str, Any] | None:
         "-show_streams",
         str(path),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    # ffprobe writes UTF-8. Windows would read it as its own code page, garbling accents and
+    # losing the whole answer for songs with Cyrillic or Japanese tags.
+    proc = subprocess.run(
+        cmd, capture_output=True, encoding="utf-8", errors="replace", check=False
+    )
     if proc.returncode != 0 or not proc.stdout:
         return None
     try:

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 # ruff: noqa: B008
+import contextlib
 import json
+import logging
 import re
 import shutil
 import threading
@@ -71,6 +73,7 @@ from audioqi.storage import (
 from audioqi.updater import UpdateError, apply_update, get_update_status
 
 SETTINGS = get_settings()
+_LOG = logging.getLogger(__name__)
 ALLOWED_AUDIO_EXTENSIONS = {".aac", ".aif", ".aiff", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}
 UPLOAD_CHUNK_BYTES = 1024 * 1024
 ANALYSIS_STATUS_FILENAME = "analysis_status.json"
@@ -147,10 +150,52 @@ MASTERING_STAGE_DETAILS: dict[str, str] = {
 }
 
 
+JOB_INTERRUPTED = "Music Suite was closed while this was running. Please run it again."
+_UNFINISHED = {"queued", "running"}
+
+
+def _fail_interrupted_jobs() -> None:
+    """Close the jobs a shutdown or crash cut off.
+
+    The workers live in this process, so nothing can be running when it starts. Left as they
+    are, these songs would say "running" for ever and refuse to be started again.
+    """
+    failed = {"status": "failed", "progress": 100.0, "error_message": JOB_INTERRUPTED}
+    with SessionLocal() as db:
+        for run in db.scalars(select(AnalysisRun)).all():
+            run_dir = Path(run.run_dir)
+            try:
+                if run.status in _UNFINISHED:
+                    run.status = "failed"
+                    run.progress = 100.0
+                    run.error_message = JOB_INTERRUPTED
+                    if run_dir.is_dir():
+                        _write_analysis_status(
+                            run_dir,
+                            status="failed",
+                            progress=100.0,
+                            stage="failed",
+                            detail=JOB_INTERRUPTED,
+                        )
+                conversion = read_conversion_state(run_dir)
+                if conversion.get("status") in _UNFINISHED:
+                    write_conversion_state(run_dir, {**conversion, **failed})
+                mastering = read_mastering_state(run_dir)
+                if mastering.get("status") in _UNFINISHED:
+                    write_mastering_state(
+                        run_dir,
+                        {**mastering, **failed, "stage": "failed", "detail": JOB_INTERRUPTED},
+                    )
+            except OSError:
+                _LOG.exception("Could not close the interrupted jobs of run %s.", run.id)
+        db.commit()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     ensure_data_dirs(SETTINGS)
     init_db()
+    _fail_interrupted_jobs()
     from audioqi.generation import albums, live
 
     albums.resume_on_startup()  # Albums cut off by a shutdown carry on.
@@ -516,6 +561,11 @@ def song_style_analyze(payload: dict[str, Any] = Body(default={})) -> dict[str, 
         )
     except StyleAnalysisError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (AttributeError, TypeError, ValueError) as exc:
+        _LOG.warning("Style analysis refused malformed measurements.", exc_info=True)
+        raise HTTPException(
+            status_code=400, detail="'features' holds values of the wrong type."
+        ) from exc
 
 
 @app.post("/song-mapper/api/voice/cache/clear")
@@ -1136,6 +1186,9 @@ def _run_analysis_job(run_id: str, use_gpu: bool) -> None:
             use_gpu=use_gpu,
             ffmpeg_timeout_seconds=SETTINGS.ffmpeg_timeout_seconds,
         )
+        # The analysis works from a copy as large as the song, which nothing reads again.
+        with contextlib.suppress(OSError):
+            (Path(run.run_dir) / "audio.f32").unlink()
         update_status(
             progress=95.0, stage="report_prepare", detail=_analysis_stage_detail("report_prepare")
         )

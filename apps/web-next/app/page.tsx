@@ -1170,11 +1170,9 @@ export default function HomePage() {
         if (chartsLoadRequestRef.current !== requestId) {
           return;
         }
-        setCharts((prev) => {
-          const next = { ...prev, [chartName]: figure };
-          chartsRef.current = next;
-          return next;
-        });
+        // The ref first: the check for missing charts reads it before React renders again.
+        chartsRef.current = { ...chartsRef.current, [chartName]: figure };
+        setCharts(chartsRef.current);
         loadedCount += 1;
       }
 
@@ -1243,6 +1241,8 @@ export default function HomePage() {
     const requestPromise = (async () => {
       try {
       const detail = await getRun(runId, controller.signal);
+      // A newer request was made meanwhile; this older answer must not replace its own.
+      if (runDetailRequestSeqRef.current !== requestSeq) return;
       setRunDetail(detail);
       const conversionStatus = detail.conversions?.status;
       const conversionProgress = detail.conversions?.progress ?? 0;
@@ -1584,9 +1584,10 @@ export default function HomePage() {
       chartsLoadRequestRef.current += 1;
       chartsLoadedRunRef.current = null;
       chartLoadInFlightRef.current = null;
+      chartsRef.current = {};
       setCharts({});
       await analyzeRun(selectedRunId, useGpu);
-      await refreshRunDetail(selectedRunId);
+      await refreshRunDetail(selectedRunId, true);
       setStatusMessage(t("analyser.msg.analysisQueued"));
     } catch (err) {
       setStatusMessage(toErrorMessage(err, t("analyser.msg.analysisStartFailed")));
@@ -1615,7 +1616,8 @@ export default function HomePage() {
         requestId: nextPromptRequestId("conversion", selectedRunId),
         requestedFormats: formats.map((fmt) => fmt.toLowerCase())
       });
-      await refreshRunDetail(selectedRunId);
+      // Forced: an answer already on its way was given before this job existed.
+      await refreshRunDetail(selectedRunId, true);
       setStatusMessage(t("analyser.msg.conversionQueued", { formats: formats.join(", ").toUpperCase() }));
     } catch (err) {
       conversionPromptRequestsRef.current.delete(selectedRunId);
@@ -1661,7 +1663,8 @@ export default function HomePage() {
         mode: masterMode,
         preset: masterPreset
       });
-      await refreshRunDetail(selectedRunId);
+      // Forced: an answer already on its way was given before this job existed.
+      await refreshRunDetail(selectedRunId, true);
       setStatusMessage(
         t("analyser.msg.masteringQueued", {
           mode: masterMode.toUpperCase(),

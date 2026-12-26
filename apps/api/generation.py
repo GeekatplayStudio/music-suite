@@ -33,7 +33,7 @@ router = APIRouter(prefix="/generation", tags=["generation"])
 T = TypeVar("T")
 
 
-def _guard(fn: Callable[[], T]) -> T:
+def _guard[T](fn: Callable[[], T]) -> T:
     try:
         return fn()
     except EditorError as exc:

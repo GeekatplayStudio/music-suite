@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
 import shutil
@@ -918,6 +919,8 @@ def _load_working_audio(source_path: Path, run_dir: Path) -> tuple[np.ndarray, i
     temp_wav = run_dir / "mastering_source.wav"
     decode_to_canonical(source_path, temp_wav)
     data, sr = sf.read(str(temp_wav), dtype="float32", always_2d=True)
+    with contextlib.suppress(OSError):  # As large as the song, and never read again.
+        temp_wav.unlink()
     return data.astype(np.float64), int(sr)
 
 
@@ -1288,7 +1291,9 @@ def _master_with_ffmpeg_backend(
         filter_chain,
         str(target_out),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=300)
+    proc = subprocess.run(
+        cmd, capture_output=True, encoding="utf-8", errors="replace", check=False, timeout=300
+    )
     if proc.returncode != 0:
         stderr = proc.stderr.strip() if proc.stderr else "unknown ffmpeg error"
         raise RuntimeError(stderr)

@@ -91,7 +91,8 @@ def _run_tool(cmd: list[str]) -> None:
     proc = subprocess.run(
         cmd,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=timeout if timeout and timeout > 0 else None,
     )

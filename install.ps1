@@ -545,6 +545,16 @@ try {
         Write-Host "The Python libraries did not finish installing (exit code $LASTEXITCODE). Trying once more in 5 seconds..." -ForegroundColor Yellow
         Start-Sleep -Seconds 5
     }
+    # On some computers the newest NumPy installs but Windows cannot load it ("DLL load failed
+    # while importing _multiarray_umath"), and nothing in Music Suite starts. 2.3.5 works there.
+    Invoke-Native { & $venvPython -c "import numpy" }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "The newest NumPy does not load on this computer. Installing version 2.3.5 instead..." -ForegroundColor Yellow
+        Invoke-Native { & $venvPython -m pip install --retries 8 --timeout 60 "numpy==2.3.5" }
+        Assert-LastExitCode "Installing NumPy 2.3.5"
+        Invoke-Native { & $venvPython -c "import numpy" }
+        Assert-LastExitCode "Loading NumPy"
+    }
 
     $webDir = Join-Path $root "apps\web-next"
     Write-Step "Step 3 of 5 - Installing and building the web app (this is the slowest step)..."
@@ -601,7 +611,9 @@ try {
         Write-Host "The local AI music engine is not part of this installation. Add it any time from"
         Write-Host "AI Song Studio > Settings, or Models & engines, inside Music Suite."
     } else {
-        $aiArgs = if ($completeInstall) { @("--yes") } elseif ($aiChoice -eq "1") { @("--yes") } else { @("--ask") }
+        # @( ) around the whole "if": without it PowerShell unwraps the one-item list to a
+        # string, and splatting a string passes it letter by letter ("- - y e s").
+        $aiArgs = @(if ($completeInstall -or $aiChoice -eq "1") { "--yes" } else { "--ask" })
         Invoke-Native { & $venvPython -m audioqi.generation.setup @aiArgs }
         if ($LASTEXITCODE -ne 0) {
             Write-Host "The AI music engine was not installed. Music Suite itself is ready." -ForegroundColor Yellow

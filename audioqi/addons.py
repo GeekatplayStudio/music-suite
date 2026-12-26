@@ -85,8 +85,14 @@ PACKS: dict[str, Pack] = {
             "Cleaner 2- and 4-stem splits",
             "AI beat and downbeat tracking for tempo matching",
         ),
-        packages=("demucs>=4.0.1", "audio-separator[cpu]>=0.48.0", "beat-this>=1.1.0"),
-        modules=("torch", "demucs", "audio_separator"),
+        # audio-separator before 0.49.2 imports audioread without asking for it.
+        packages=(
+            "demucs>=4.0.1",
+            "audio-separator[cpu]>=0.48.0",
+            "audioread>=3.0.1",
+            "beat-this>=1.1.0",
+        ),
+        modules=("torch", "demucs", "audio_separator", "audioread"),
         torch=True,
         download_note="About 3 GB with NVIDIA GPU support, about 1 GB without, plus the models.",
     ),

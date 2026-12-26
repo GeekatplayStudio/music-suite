@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from audioqi.io import metadata as metadata_io
 
@@ -97,3 +101,19 @@ def test_normalize_metadata_payload_enriches_legacy_metadata() -> None:
     assert payload["display_tags"] == {"artist": "Legacy Artist"}
     assert payload["suppressed_tag_count"] == 2
     assert payload["suppressed_tag_keys"] == ["TXXX:workflow", "encoder"]
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+@pytest.mark.parametrize("title", ["Начало Игры", "Café à la crème", "名前"])
+def test_tags_in_any_alphabet_are_read(tmp_path: Path, title: str) -> None:
+    """Windows read ffprobe's answer in its own code page: such songs were refused."""
+    song = tmp_path / "song.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-metadata",
+         f"title={title}", str(song)],
+        check=True,
+        timeout=60,
+    )
+    metadata = metadata_io.extract_metadata(song)
+    assert metadata["codec"] == "mp3" and metadata["format"]
+    assert title in json.dumps(metadata["display_tags"], ensure_ascii=False)

@@ -58,7 +58,14 @@ def _decode_with_ffmpeg(
     ]
     timeout = None if timeout_seconds is None or timeout_seconds <= 0 else timeout_seconds
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=timeout)
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=timeout,
+        )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(
             f"ffmpeg decode timed out after {timeout} seconds for file: {input_path.name}"

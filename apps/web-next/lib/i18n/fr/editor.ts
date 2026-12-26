@@ -8,7 +8,7 @@ export const editor: Dictionary["editor"] = {
     back: "Retour aux projets"
   },
   save: {
-    failed: "Échec de l'enregistrement — nouvel essai à la prochaine modification",
+    failed: "Échec de l'enregistrement — nouvelle tentative…",
     saved: "Enregistré",
     saving: "Enregistrement…"
   },
@@ -275,6 +275,7 @@ export const editor: Dictionary["editor"] = {
     nothingRecorded: "Rien n'a été enregistré.",
     beforePunch: "L'enregistrement s'est arrêté avant le début de la plage de punch-in.",
     recordingFailed: "L'enregistrement n'a pas pu être sauvegardé.",
+    recordingKept: "{error} Il a été placé dans votre dossier de téléchargements : ajoutez-le à la session depuis cet emplacement.",
     partNoNotes: "Cette partie n'a aucune note à jouer.",
     midiOutMissing: "La sortie MIDI du clavier n'est pas connectée.",
     settingLevel: "Réglage du niveau du clavier pour {part}…",

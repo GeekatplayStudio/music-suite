@@ -8,7 +8,7 @@ export const editor: Dictionary["editor"] = {
     back: "Volver a los proyectos"
   },
   save: {
-    failed: "Error al guardar: se reintentará en la próxima edición",
+    failed: "Error al guardar: reintentando…",
     saved: "Guardado",
     saving: "Guardando…"
   },
@@ -275,6 +275,7 @@ export const editor: Dictionary["editor"] = {
     nothingRecorded: "No se grabó nada.",
     beforePunch: "La grabación se detuvo antes de que empezara el rango de pinchado.",
     recordingFailed: "No se pudo guardar la grabación.",
+    recordingKept: "{error} Se ha guardado en tu carpeta de descargas: añádela a la sesión desde allí.",
     partNoNotes: "Esa parte no tiene notas que enviar.",
     midiOutMissing: "La salida MIDI del teclado no está conectada.",
     settingLevel: "Ajustando el nivel del teclado para {part}…",

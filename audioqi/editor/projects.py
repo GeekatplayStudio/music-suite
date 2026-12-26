@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from audioqi.config import get_settings
-from audioqi.storage import write_json
+from audioqi.storage import read_json, write_json
 
 SETTINGS = get_settings()
 MAX_STATE_BYTES = 2 * 1024 * 1024
@@ -88,19 +88,8 @@ def require_project(project_id: str) -> Path:
 
 
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
-    """Write JSON through a temp file so concurrent readers never see a partial file."""
-    tmp = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
-    write_json(tmp, payload)
-    for attempt in range(5):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:  # Windows: a reader briefly holds the target open.
-            if attempt == 4:
-                with contextlib.suppress(OSError):
-                    tmp.unlink()
-                raise
-            time.sleep(0.02)
+    """Write JSON so that concurrent readers never see a partial file."""
+    write_json(path, payload)
 
 
 def write_bytes_atomic(path: Path, payload: bytes) -> None:
@@ -116,8 +105,7 @@ def write_bytes_atomic(path: Path, payload: bytes) -> None:
 
 def read_json_safe(path: Path) -> dict[str, Any] | None:
     try:
-        with path.open("r", encoding="utf-8") as handle:
-            payload = json.load(handle)
+        payload: Any = read_json(path)
     except (OSError, ValueError):
         return None
     return payload if isinstance(payload, dict) else None
@@ -240,24 +228,27 @@ def delete_project(project_id: str) -> None:
     aside in one step first (retried while a file is busy); only then are its files removed.
     """
     path = require_project(project_id)
-    with _LOCK:
-        trash = path.with_name(f".deleted-{project_id}-{uuid4().hex[:8]}")
-        deadline = time.monotonic() + DELETE_WAIT_SECONDS
-        while True:
-            try:
+    trash = path.with_name(f".deleted-{project_id}-{uuid4().hex[:8]}")
+    deadline = time.monotonic() + DELETE_WAIT_SECONDS
+    while True:
+        # The lock covers each try, not the waiting: every other session needs it to save.
+        try:
+            with _LOCK:
                 path.rename(trash)
-                break
-            except OSError as exc:
-                if time.monotonic() >= deadline:
-                    raise EditorError(
-                        "This session's files are in use. Close it in other windows and try again.",
-                        409,
-                    ) from exc
-                time.sleep(0.25)
-        shutil.rmtree(trash, ignore_errors=True)
-        # Leftovers from earlier deletes that could not finish (the session is already gone).
-        for old in path.parent.glob(".deleted-*"):
-            shutil.rmtree(old, ignore_errors=True)
+            break
+        except FileNotFoundError as exc:  # Another request deleted it meanwhile.
+            raise NotFoundError("Project not found.") from exc
+        except OSError as exc:
+            if time.monotonic() >= deadline:
+                raise EditorError(
+                    "This session's files are in use. Close it in other windows and try again.",
+                    409,
+                ) from exc
+            time.sleep(0.25)
+    shutil.rmtree(trash, ignore_errors=True)
+    # Leftovers from earlier deletes that could not finish (the session is already gone).
+    for old in path.parent.glob(".deleted-*"):
+        shutil.rmtree(old, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------- project files
@@ -299,7 +290,9 @@ def import_archive(path: Path) -> dict[str, Any]:
     else in the archive is ignored, and nothing is written outside the new project's folder.
     """
     import zipfile
+    import zlib
 
+    damaged = (zipfile.BadZipFile, zlib.error, EOFError)
     try:
         archive = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
@@ -312,7 +305,7 @@ def import_archive(path: Path) -> dict[str, Any]:
             raise EditorError("This project file is too large to open.", 413)
         try:
             saved = json.loads(archive.read("project.json"))
-        except (KeyError, ValueError, RecursionError) as exc:
+        except (KeyError, ValueError, RecursionError, *damaged) as exc:
             raise ParamError("This is not a Music Suite project file.") from exc
         if not isinstance(saved, dict):
             raise ParamError("This is not a Music Suite project file.")
@@ -330,6 +323,9 @@ def import_archive(path: Path) -> dict[str, Any]:
                     shutil.copyfileobj(src, dst, 1024 * 1024)
             if isinstance(state, dict):
                 save_state(str(record["id"]), state)
+        except damaged as exc:
+            shutil.rmtree(target, ignore_errors=True)
+            raise ParamError("This project file is damaged and cannot be opened.") from exc
         except Exception:
             shutil.rmtree(target, ignore_errors=True)
             raise

@@ -404,7 +404,7 @@ De gauche à droite, en haut :
 | Commande | Ce qu'elle fait | Raccourci |
 |---|---|---|
 | ← | Retour à la liste des sessions. | |
-| Nom du projet | Renommer la session. En dessous : « Enregistré », « Enregistrement… » ou « Échec de l'enregistrement — nouvel essai à la prochaine modification ». | |
+| Nom du projet | Renommer la session. En dessous : « Enregistré », « Enregistrement… » ou « Échec de l'enregistrement — nouvelle tentative… ». | |
 | ✦ | Générer un morceau avec l'IA dans cette session (ouvre le Studio de chansons IA). | |
 | Retour au début / Lecture / Boucle | Transport. La boucle utilise la plage surlignée s'il y en a une. | Home / Space / L |
 | Enregistrer (microphone) | Enregistre de l'audio, ou des notes quand un clavier MIDI est connecté (voir [Enregistrement](#recording)). Son info-bulle indique lequel. | |
@@ -1385,7 +1385,7 @@ Pour ce que l'application ne propose pas comme réglage, définissez une variabl
 
 | Problème | Que faire |
 |---|---|
-| « Échec de l'enregistrement — nouvel essai à la prochaine modification » | Le service d'arrière-plan de Music Suite ne répond pas. Faites une petite modification pour réessayer ; si cela échoue encore, redémarrez avec stop.bat et start.bat. Votre dernier état enregistré est en sécurité. |
+| « Échec de l'enregistrement — nouvelle tentative… » | Le service d'arrière-plan de Music Suite ne répond pas. L'éditeur réessaie toutes les quelques secondes ; si cela échoue encore, laissez la page ouverte et redémarrez avec stop.bat et start.bat. Votre dernier état enregistré est en sécurité. |
 | Un outil dit qu'un moteur manque | Installez-le depuis [Modèles et moteurs](#models-and-engines), puis rechargez la page de l'éditeur. |
 | La touche Suppr a retiré un clip entier | Annulez (Ctrl+Z). Dans le piano roll, supprimez les notes avec le clic droit ou le bouton **Supprimer**. |
 | L'enregistrement est refusé | Autorisez le microphone pour la page dans la barre d'adresse du navigateur. |

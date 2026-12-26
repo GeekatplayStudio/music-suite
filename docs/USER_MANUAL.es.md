@@ -404,7 +404,7 @@ De izquierda a derecha en la parte superior:
 | Control | Qué hace | Atajo |
 |---|---|---|
 | ← | Vuelve a la lista de sesiones. | |
-| Nombre del proyecto | Cambia el nombre de la sesión. Debajo: Guardado, Guardando… o "Error al guardar: se reintentará en la próxima edición". | |
+| Nombre del proyecto | Cambia el nombre de la sesión. Debajo: Guardado, Guardando… o "Error al guardar: reintentando…". | |
 | ✦ | Genera con IA una canción dentro de esta sesión (abre el Estudio de canciones IA). | |
 | Volver al inicio / Reproducir / Bucle | Transporte. El bucle usa el rango resaltado, si lo hay. | Home / Espacio / L |
 | Grabar (micrófono) | Graba audio, o notas cuando hay un teclado MIDI conectado (consulta [Grabación](#recording)). Su descripción emergente dice cuál. | |
@@ -1385,7 +1385,7 @@ Para lo que la aplicación no ofrece como ajuste, define una variable de entorno
 
 | Problema | Qué hacer |
 |---|---|
-| "Error al guardar: se reintentará en la próxima edición" | El servicio en segundo plano de Music Suite no responde. Haz cualquier pequeña edición para reintentarlo; si sigue fallando, reinicia con stop.bat y start.bat. Tu último estado guardado está a salvo. |
+| "Error al guardar: reintentando…" | El servicio en segundo plano de Music Suite no responde. El editor lo reintenta cada pocos segundos; si sigue fallando, deja la página abierta y reinicia con stop.bat y start.bat. Tu último estado guardado está a salvo. |
 | Una herramienta dice que falta un motor | Instálalo desde [Modelos y motores](#models-and-engines) y luego recarga la página del editor. |
 | La tecla Delete eliminó un clip entero | Deshacer (Ctrl+Z). En el piano roll, elimina las notas con el clic derecho o con el botón **Eliminar**. |
 | Se rechaza la grabación | Permite el micrófono para la página en la barra de direcciones del navegador. |

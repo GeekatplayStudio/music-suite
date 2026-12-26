@@ -135,7 +135,8 @@ def test_install_runs_torch_then_the_pack_then_models(monkeypatch) -> None:
     monkeypatch.setattr(addons, "_stream", lambda command, *_a: calls.append(command))
     addons.install("stems", ["htdemucs_6s.yaml"], lambda *_a: None)
     assert calls[0][-4:] == ["torch", "torchaudio", "--index-url", "https://x/cu130"]
-    assert calls[1][-3:] == list(addons.PACKS["stems"].packages)
+    packages = list(addons.PACKS["stems"].packages)
+    assert calls[1][-len(packages) :] == packages
     assert calls[2][-1] == "htdemucs_6s.yaml" and calls[2][1] == "-c"
 
 

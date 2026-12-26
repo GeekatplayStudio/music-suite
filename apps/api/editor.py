@@ -19,6 +19,7 @@ from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 from audioqi.db import SessionLocal
 from audioqi.editor import (
@@ -33,7 +34,7 @@ from audioqi.editor import (
 from audioqi.editor import jobs as editor_jobs
 from audioqi.editor.projects import EditorError
 from audioqi.io.decode import ffmpeg_available
-from audioqi.jobs import submit
+from audioqi.jobs import submit, submit_window
 from audioqi.models import AnalysisRun
 from audioqi.storage import sanitize_filename
 
@@ -54,7 +55,7 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def _guard(fn: Callable[[], T]) -> T:
+def _guard[T](fn: Callable[[], T]) -> T:
     """Run editor logic, translating its user-safe errors into HTTP errors."""
     try:
         return fn()
@@ -182,7 +183,8 @@ def get_project(project_id: str) -> dict[str, Any]:
 
 @router.post("/projects/{project_id}/state")
 async def save_state(project_id: str, request: Request) -> dict[str, Any]:
-    _guard(lambda: projects.require_project(project_id))
+    # File work goes to a thread: here it would hold up every other request, playback included.
+    await run_in_threadpool(_guard, lambda: projects.require_project(project_id))
     limit = projects.MAX_STATE_BYTES
     too_large = HTTPException(
         status_code=413, detail=f"Project state exceeds the {limit} byte limit."
@@ -199,7 +201,9 @@ async def save_state(project_id: str, request: Request) -> dict[str, Any]:
         state = json.loads(bytes(body))
     except (ValueError, RecursionError) as exc:
         raise HTTPException(status_code=422, detail="Project state must be valid JSON.") from exc
-    updated_at = _guard(lambda: projects.save_state(project_id, state))
+    updated_at = await run_in_threadpool(
+        _guard, lambda: projects.save_state(project_id, state)
+    )
     return {"ok": True, "updated_at": updated_at}
 
 
@@ -381,7 +385,8 @@ def create_job(project_id: str, payload: dict[str, Any] = Body(...)) -> dict[str
             project_id, payload.get("op"), payload.get("asset_id"), payload.get("params")
         )
     )
-    submit(job["id"], lambda: editor_jobs.run_job(project_id, job["id"]))
+    start = submit_window if job["op"] == "plugin_window" else submit
+    start(job["id"], lambda: editor_jobs.run_job(project_id, job["id"]))
     return job
 
 

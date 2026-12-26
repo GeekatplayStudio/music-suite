@@ -1478,3 +1478,63 @@ def test_a_file_that_is_not_a_project_is_refused(client: TestClient) -> None:
     opened = client.post("/editor/projects/import", files={"file": ("x.zip", buffer.getvalue())})
     assert opened.status_code == 200
     assert client.get(f"/editor/projects/{opened.json()['id']}").json()["assets"] == []
+
+
+def test_a_damaged_project_file_is_refused(client: TestClient, tmp_path: Path) -> None:
+    import io
+    import zipfile
+
+    pid = _setup(client, tmp_path)[0]
+    saved = bytearray(client.get(f"/editor/projects/{pid}/archive").content)
+    with zipfile.ZipFile(io.BytesIO(bytes(saved))) as archive:
+        wav = next(item for item in archive.infolist() if item.filename.endswith(".wav"))
+    middle = wav.header_offset + wav.compress_size // 2
+    saved[middle : middle + 64] = bytes(64)
+    before = len(client.get("/editor/projects").json())
+    reply = client.post("/editor/projects/import", files={"file": ("x.zip", bytes(saved))})
+    assert reply.status_code == 422 and "damaged" in reply.json()["detail"]
+    assert len(client.get("/editor/projects").json()) == before
+
+
+def test_stopping_a_normal_stem_split_adds_nothing(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from audioqi.editor import jobs as editor_jobs
+
+    pid, asset = _setup(client, tmp_path)[:2]
+    finished: list[bool] = []
+
+    def separate(audio, sr, count, report, **_options):
+        job = next((projects.editor_root() / pid / "jobs").glob("*.json"))
+        editor_jobs.cancel_job(pid, job.stem)
+        report(0.5)
+        finished.append(True)
+        return {"vocals": audio, "other": audio}, "fake"
+
+    monkeypatch.setattr(separation, "separate", separate)
+    job = _run(client, pid, "separate", asset["id"], {"stems": 2})
+    assert job["status"] == "failed" and "cancelled" in job["error"]
+    assert not finished and len(client.get(f"/editor/projects/{pid}").json()["assets"]) == 1
+
+
+def test_saving_one_session_does_not_wait_for_another_being_deleted(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    busy, other = _project(client, "Busy"), _project(client, "Other")
+    folder = projects.editor_root() / busy
+    real = Path.rename
+    saved: list[int] = []
+
+    def rename(self: Path, target: Path) -> Path:
+        if self == folder and not saved:
+            raise PermissionError(32, "The process cannot access the file")
+        return real(self, target)
+
+    def while_waiting(_seconds: float) -> None:
+        state: dict[str, Any] = {"tracks": [], "clips": []}
+        saved.append(client.post(f"/editor/projects/{other}/state", json=state).status_code)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr(projects.time, "sleep", while_waiting)
+    assert client.delete(f"/editor/projects/{busy}").status_code == 200
+    assert saved == [200]

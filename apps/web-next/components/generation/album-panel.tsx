@@ -117,18 +117,20 @@ export function AlbumPanel({ overview }: { overview: Overview }) {
 
   // An online album costs one song per track.
   const online = provider?.kind === "external";
+  // The line itself, not the list: that is a new array on every render, which asked for ever.
+  const firstLine = lines[0];
   useEffect(() => {
-    if (!online || !provider || !lines.length) return;
+    if (!online || !provider || !firstLine) return;
     const timer = setTimeout(() => {
       generationApi
         .estimate({
-          params: { provider: provider.id, task: "text2music", fields: { ...fields, caption: fields.caption ?? lines[0] } }
+          params: { provider: provider.id, task: "text2music", fields: { ...fields, caption: fields.caption ?? firstLine } }
         })
         .then((result) => setEstimate(result.estimate))
         .catch(() => setEstimate(null));
     }, 400);
     return () => clearTimeout(timer);
-  }, [online, provider, fields, lines.length, lines]);
+  }, [online, provider, fields, firstLine]);
 
   const start = async () => {
     if (!provider) return;

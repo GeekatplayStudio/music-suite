@@ -404,7 +404,7 @@ From left to right along the top:
 | Control | What it does | Shortcut |
 |---|---|---|
 | ← | Back to the sessions list. | |
-| Project name | Rename the session. Under it: Saved, Saving…, or "Save failed — retrying on next edit". | |
+| Project name | Rename the session. Under it: Saved, Saving…, or "Save failed — trying again…". | |
 | ✦ | Generate a song with AI into this session (opens the AI Song Studio). | |
 | Return to start / Play / Loop | Transport. Loop uses the highlighted range if there is one. | Home / Space / L |
 | Record (microphone) | Records audio, or notes when a MIDI keyboard is connected (see [Recording](#recording)). Its tooltip says which. | |
@@ -1385,7 +1385,7 @@ For things the app does not offer as a setting, set a Windows environment variab
 
 | Problem | What to do |
 |---|---|
-| "Save failed — retrying on next edit" | Music Suite's background service is not answering. Make any small edit to retry; if it keeps failing, restart with stop.bat and start.bat. Your last saved state is safe. |
+| "Save failed — trying again…" | Music Suite's background service is not answering. The editor tries again every few seconds; if it keeps failing, leave the page open and restart with stop.bat and start.bat. Your last saved state is safe. |
 | A tool says an engine is missing | Install it from [Models and engines](#models-and-engines), then reload the editor page. |
 | The Delete key removed a whole clip | Undo (Ctrl+Z). In the piano roll, delete notes with right-click or the **Delete** button. |
 | Recording is refused | Allow the microphone for the page in the browser's address bar. |

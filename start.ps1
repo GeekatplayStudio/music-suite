@@ -173,6 +173,9 @@ function Wait-ForListener([int]$Port, $Launcher, [string]$Service, $LogPair) {
 
 function Stop-SpawnedTree([int]$ProcessId) {
     if ($ProcessId -le 0) { return }
+    # A process that has already exited makes taskkill write to stderr. With "Stop" that would
+    # end the script here and hide the real reason the start failed.
+    $ErrorActionPreference = "Continue"
     & taskkill.exe /PID $ProcessId /T /F 2>$null | Out-Null
 }
 

@@ -5,7 +5,10 @@
 
 /** Messages the backend sends word for word. */
 export const EXACT: Record<string, string> = {
+  // Analysis, conversion and mastering cut off by a restart (apps/api/main.py).
+  "Music Suite was closed while this was running. Please run it again.": "Music Suite було закрито під час виконання. Запустіть ще раз.",
   // Studio Editor sessions (editor/projects.py).
+  "This project file is damaged and cannot be opened.": "Цей файл проєкту пошкоджено, відкрити його неможливо.",
   "This session's files are in use. Close it in other windows and try again.": "Файли цієї сесії зайняті. Закрийте її в інших вікнах і спробуйте ще раз.",
   // Lyrics helper and style improver (generation/writer.py).
   "No language model is available to improve the style. Start Ollama, or install the local music engine.": "Немає мовної моделі, щоб покращити стиль. Запустіть Ollama або встановіть локальний музичний рушій.",

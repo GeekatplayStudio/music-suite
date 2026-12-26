@@ -7,7 +7,7 @@ export const editor: Dictionary["editor"] = {
     back: "К проектам"
   },
   save: {
-    failed: "Не сохранено — повторим при следующей правке",
+    failed: "Не удалось сохранить — пробуем ещё раз…",
     saved: "Сохранено",
     saving: "Сохранение…"
   },
@@ -284,6 +284,7 @@ export const editor: Dictionary["editor"] = {
     nothingRecorded: "Ничего не записано.",
     beforePunch: "Запись остановилась до начала диапазона врезки.",
     recordingFailed: "Не удалось сохранить запись.",
+    recordingKept: "{error} Она сохранена в папку загрузок: добавьте её в сессию оттуда.",
     partNoNotes: "В этой партии нет нот для воспроизведения.",
     midiOutMissing: "MIDI-выход клавиатуры не подключён.",
     settingLevel: "Настраиваем уровень клавиатуры для {part}…",

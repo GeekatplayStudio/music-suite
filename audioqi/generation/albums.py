@@ -243,6 +243,28 @@ def _set_track(album_id: str, index: int, **changes: Any) -> dict[str, Any]:
     return _update(album_id, change)
 
 
+def _move_track(album_id: str, index: int, **changes: Any) -> bool:
+    """Like _set_track, unless the album was cancelled meanwhile. True when it was changed."""
+    moved = False
+
+    def change(record: dict[str, Any]) -> None:
+        nonlocal moved
+        if record["status"] == "cancelled":
+            return
+        for track in record["tracks"]:
+            if track["index"] == index:
+                track.update(changes)
+                moved = True
+
+    _update(album_id, change)
+    return moved
+
+
+def _keep_for_restart(album_id: str, index: int) -> None:
+    """Music Suite is closing, which stops the engine too: the track is not to blame."""
+    _move_track(album_id, index, status="queued", progress=0.0, detail="Resuming after a restart.")
+
+
 def _write_brief(record: dict[str, Any], track: dict[str, Any]) -> dict[str, Any]:
     total = len(record["tracks"])
     idea = f"Album: {record['title']}. {record['concept']}\nTrack {track['index']} of {total}: {track['idea']}"
@@ -266,16 +288,20 @@ def _waitable(exc: EditorError) -> bool:
 def _run_track(record: dict[str, Any], track: dict[str, Any]) -> None:
     album_id, index = record["id"], track["index"]
     waited = 0.0
+    fields: dict[str, Any] | None = None
     while True:
         if _load(album_id)["status"] == "cancelled" or _STOP.is_set():
             return
         try:
-            fields = dict(track["fields"])
-            if record.get("write_lyrics") and track.get("idea"):
-                _set_track(
-                    album_id, index, status="writing", detail="Writing the lyrics and style."
-                )
-                fields = _write_brief(record, track)
+            if fields is None:  # Written once, however often the generator has to be waited for.
+                if record.get("write_lyrics") and track.get("idea"):
+                    if not _move_track(
+                        album_id, index, status="writing", detail="Writing the lyrics and style."
+                    ):
+                        return
+                    fields = _write_brief(record, track)
+                else:
+                    fields = dict(track["fields"])
             params = service.validate_request(
                 {
                     "provider": record["provider"],
@@ -284,7 +310,11 @@ def _run_track(record: dict[str, Any], track: dict[str, Any]) -> None:
                     "fields": fields,
                 }
             )
-            _set_track(album_id, index, status="generating", detail="Generating.", fields=fields)
+            # Cancelled while the lyrics were written: nothing may be generated (or paid for).
+            if not _move_track(
+                album_id, index, status="generating", detail="Generating.", fields=fields
+            ):
+                return
 
             def progress(percent: float, detail: str) -> None:
                 _set_track(album_id, index, progress=round(percent, 1), detail=detail)
@@ -303,8 +333,12 @@ def _run_track(record: dict[str, Any], track: dict[str, Any]) -> None:
             )
             return
         except EditorError as exc:
+            if _STOP.is_set():
+                _keep_for_restart(album_id, index)
+                return
             if _waitable(exc) and waited < WAIT_LIMIT_SECONDS:
-                _set_track(album_id, index, status="queued", detail=f"Waiting: {exc}")
+                if not _move_track(album_id, index, status="queued", detail=f"Waiting: {exc}"):
+                    return
                 sleep(WAIT_STEP_SECONDS)
                 waited += WAIT_STEP_SECONDS
                 continue
@@ -312,6 +346,9 @@ def _run_track(record: dict[str, Any], track: dict[str, Any]) -> None:
             _set_track(album_id, index, status=status, detail="Stopped.", error=str(exc))
             return
         except Exception as exc:  # One bad track must not stop the album.
+            if _STOP.is_set():
+                _keep_for_restart(album_id, index)
+                return
             logger.exception("Album %s track %s failed", album_id, index)
             _set_track(
                 album_id,
@@ -350,6 +387,8 @@ def run_pending() -> None:
             if _load(record["id"])["status"] == "cancelled":
                 break
             _run_track(record, track)
+        if _STOP.is_set():
+            return  # Still unfinished: resume_on_startup carries on with it.
         final = _load(record["id"])
         if final["status"] != "cancelled":
             states = {t["status"] for t in final["tracks"]}

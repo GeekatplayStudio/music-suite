@@ -41,6 +41,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setattr(projects, "SETTINGS", replace(projects.SETTINGS, data_dir=tmp_path / "d"))
     monkeypatch.setenv(engines.FORCE_FALLBACK_ENV, "1")
     monkeypatch.setattr(editor_api, "submit", lambda _job_id, fn: fn())
+    monkeypatch.setattr(editor_api, "submit_window", lambda _job_id, fn: fn())
     plugins.reset_cache()
     with TestClient(api_main.app) as test_client:
         yield test_client

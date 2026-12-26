@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 
 def test_unified_install_and_startup_scripts_exist() -> None:
@@ -179,11 +184,12 @@ def test_port_detection_does_not_depend_on_the_windows_language() -> None:
 def test_only_one_readme_exists() -> None:
     # "data" holds user data and the optional AI engine checkout, which ships its own README.
     generated = {".venv", ".next", ".pytest_cache", ".obsolete-cache", "node_modules", "data"}
-    readmes = [
-        path
-        for path in Path(".").rglob("README.md")
-        if not generated.intersection(path.parts)
-    ]
+    readmes = []
+    for folder, subfolders, files in os.walk("."):
+        # Not entered at all: walking node_modules and .venv only to ignore them took seconds.
+        subfolders[:] = [name for name in subfolders if name not in generated]
+        if "README.md" in files:
+            readmes.append(Path(folder, "README.md"))
     assert readmes == [Path("README.md")]
 
 
@@ -306,3 +312,55 @@ def test_music_suites_own_ollama_is_stopped_with_it() -> None:
     assert "ollama_runtime.start_in_background()" in api and "ollama_runtime.stop_started()" in api
     windows = Path("install.ps1").read_text(encoding="utf-8")
     assert "Setting up the lyrics writer" in windows
+
+
+def _powershell(script: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell only")
+@pytest.mark.parametrize(
+    ("complete", "choice", "expected"),
+    [("$true", "0", "--yes"), ("$false", "1", "--yes"), ("$false", "2", "--ask")],
+)
+def test_the_ai_engine_installer_gets_its_option_in_one_piece(
+    complete: str, choice: str, expected: str
+) -> None:
+    """Issue #16: the option arrived as "- - y e s", so the engine was never installed."""
+    source = Path("install.ps1").read_text(encoding="utf-8")
+    line = next(row for row in source.splitlines() if row.strip().startswith("$aiArgs ="))
+    done = _powershell(
+        f"$completeInstall = {complete}; $aiChoice = '{choice}'; {line.strip()}; "
+        f"& '{sys.executable}' -c 'import sys; print(sys.argv[1:])' @aiArgs"
+    )
+    assert done.stdout.strip() == f"['{expected}']", done.stderr
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell only")
+def test_stopping_a_process_that_already_exited_does_not_hide_the_real_error() -> None:
+    """Issue #18: taskkill's complaint replaced the reason the start had failed."""
+    source = Path("start.ps1").read_text(encoding="utf-8")
+    function = "function Stop-SpawnedTree" + source.split("function Stop-SpawnedTree", 1)[1]
+    function = function.split("\n}", 1)[0] + "\n}"
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(timeout=30)
+    done = _powershell(
+        f"$ErrorActionPreference = 'Stop'\n{function}\n"
+        f"try {{ throw 'the real reason' }} catch {{ Stop-SpawnedTree {gone.pid}; $_.ToString() }}"
+    )
+    assert done.stdout.strip() == "the real reason", done.stderr
+
+
+def test_install_survives_a_numpy_that_does_not_load() -> None:
+    """Issue #18: the fallback must be a version that pyproject.toml accepts."""
+    windows = Path("install.ps1").read_text(encoding="utf-8")
+    fallback = windows.split('"numpy==', 1)[1].split('"', 1)[0]
+    floor = Path("pyproject.toml").read_text(encoding="utf-8").split('"numpy>=', 1)[1].split('"', 1)[0]
+    assert [int(part) for part in fallback.split(".")] >= [int(part) for part in floor.split(".")]
+    check = windows.index('-c "import numpy"')
+    assert windows.index('-e ".[${extraSpec}]"') < check < windows.index("Step 3 of 5")

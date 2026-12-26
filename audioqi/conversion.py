@@ -192,7 +192,9 @@ def _run_ffmpeg_conversion(
         raise RuntimeError(f"Unsupported conversion format: {fmt}")
     cmd.append(str(output_path))
 
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        cmd, capture_output=True, encoding="utf-8", errors="replace", check=False
+    )
     if proc.returncode != 0:
         stderr = proc.stderr.strip() or "unknown ffmpeg error"
         raise RuntimeError(f"ffmpeg conversion failed for {fmt}: {stderr}")

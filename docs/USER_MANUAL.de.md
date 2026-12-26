@@ -404,7 +404,7 @@ Von links nach rechts am oberen Rand:
 | Bedienelement | Was es tut | Kürzel |
 |---|---|---|
 | ← | Zurück zur Session-Liste. | |
-| Projektname | Die Session umbenennen. Darunter: Gespeichert, Speichern… oder "Speichern fehlgeschlagen – neuer Versuch bei der nächsten Änderung". | |
+| Projektname | Die Session umbenennen. Darunter: Gespeichert, Speichern… oder "Speichern fehlgeschlagen – neuer Versuch läuft …". | |
 | ✦ | Einen Song mit KI in diese Session erzeugen (öffnet das KI-Song-Studio). | |
 | Zum Anfang / Abspielen / Loop | Transport. Loop verwendet den markierten Bereich, falls es einen gibt. | Pos1 / Leertaste / L |
 | Aufnahme (Mikrofon) | Nimmt Audio auf oder Noten, wenn ein MIDI-Keyboard angeschlossen ist (siehe [Aufnahme](#recording)). Der Tooltip sagt, was davon. | |
@@ -1385,7 +1385,7 @@ Für Dinge, die die App nicht als Einstellung anbietet, setze vor dem Start von 
 
 | Problem | Was tun |
 |---|---|
-| "Speichern fehlgeschlagen – neuer Versuch bei der nächsten Änderung" | Der Hintergrunddienst von Music Suite antwortet nicht. Mach eine beliebige kleine Änderung, um es erneut zu versuchen; schlägt es weiter fehl, starte mit stop.bat und start.bat neu. Dein zuletzt gespeicherter Stand ist sicher. |
+| "Speichern fehlgeschlagen – neuer Versuch läuft …" | Der Hintergrunddienst von Music Suite antwortet nicht. Der Editor versucht es alle paar Sekunden erneut; schlägt es weiter fehl, lass die Seite offen und starte mit stop.bat und start.bat neu. Dein zuletzt gespeicherter Stand ist sicher. |
 | Ein Werkzeug meldet, dass eine Engine fehlt | Installiere sie über [Modelle & Engines](#models-and-engines) und lade dann die Editor-Seite neu. |
 | Die Entf-Taste hat einen ganzen Clip entfernt | Rückgängig (Ctrl+Z). Lösche Noten in der Piano Roll per Rechtsklick oder mit der Schaltfläche **Löschen**. |
 | Die Aufnahme wird verweigert | Erlaube in der Adressleiste des Browsers das Mikrofon für die Seite. |

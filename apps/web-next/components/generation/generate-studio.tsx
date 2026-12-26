@@ -332,15 +332,17 @@ export function GenerateStudio({
     () => (provider ? (valuesByProvider[provider.id] ?? defaultValues(provider.schema)) : {}),
     [provider, valuesByProvider]
   );
+  // Both start from the form as it is now, not as it was when a slow helper was asked: what
+  // was typed while waiting for it stays.
   const setValue = (key: string, value: FieldValue) => {
     if (!provider) return;
-    setValuesByProvider((all) => ({ ...all, [provider.id]: { ...values, [key]: value } }));
+    setValuesByProvider((all) => ({ ...all, [provider.id]: { ...(all[provider.id] ?? defaultValues(provider.schema)), [key]: value } }));
   };
   const mergeValues = (patch: FieldValues) => {
     if (!provider) return;
     const known = new Set(provider.schema.fields.map((f) => f.key));
     const clean = Object.fromEntries(Object.entries(patch).filter(([key]) => known.has(key)));
-    setValuesByProvider((all) => ({ ...all, [provider.id]: { ...values, ...clean } }));
+    setValuesByProvider((all) => ({ ...all, [provider.id]: { ...(all[provider.id] ?? defaultValues(provider.schema)), ...clean } }));
   };
 
   // Tasks the creator can run on a whole song (regenerating a section needs an editor selection).

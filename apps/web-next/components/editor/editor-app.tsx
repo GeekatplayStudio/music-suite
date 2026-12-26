@@ -589,6 +589,11 @@ export function EditorApp({
   }, []);
   const [savedState, setSavedState] = useState<ProjectState | null>(null);
   const [saveError, setSaveError] = useState(false);
+  /** Counts failed saves, so that each one leads to another try. */
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  /** What the server has, for the moments when React is too late to ask (leaving the page). */
+  const savedRef = useRef<ProjectState | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
@@ -672,6 +677,8 @@ export function EditorApp({
 
   const stateRef = useRef(state);
   const aliveRef = useRef(true);
+  /** True while something is being dragged: every move is built from the state it started with. */
+  const gestureRef = useRef(false);
   const clipboardRef = useRef<Clip[]>([]);
   const meterEls = useRef(new Map<string, HTMLDivElement>());
   const masterMeterRef = useRef<HTMLDivElement | null>(null);
@@ -702,8 +709,24 @@ export function EditorApp({
   }, [engine, playing, keysTrackId, keysVoices, recording]);
 
   const commit = useCallback((next: ProjectState, key?: string) => {
+    // At once, not after the next render: two jobs that finish together build on each other.
+    stateRef.current = next;
     dispatch({ type: "set", state: next, key: key || undefined, at: performance.now() });
   }, []);
+
+  const startGesture = () => {
+    gestureRef.current = true;
+    dispatch({ type: "gestureStart" });
+  };
+  const endGesture = () => {
+    gestureRef.current = false;
+    dispatch({ type: "gestureEnd" });
+  };
+  /** Wait for a drag to end: its next move would throw away a result applied during it. */
+  const gestureDone = async () => {
+    // Bounded, in case the window with the drag was closed before it could end.
+    for (let waited = 0; gestureRef.current && aliveRef.current && waited < 60_000; waited += 100) await delay(100);
+  };
 
   /* ---------- Loading ---------- */
 
@@ -734,6 +757,9 @@ export function EditorApp({
         setAssets(assetMap);
         setCapabilities(caps);
         dispatch({ type: "load", state: loaded });
+        // Together: a difference between these two is what gets saved on leaving.
+        stateRef.current = loaded;
+        savedRef.current = loaded;
         setSavedState(loaded);
         const duration = projectDuration(loaded);
         if (duration > 0) setPxPerSec(clamp((viewWidthRef.current - 48) / duration, MIN_ZOOM, MAX_ZOOM));
@@ -832,29 +858,61 @@ export function EditorApp({
     };
   }, [engine, wamWindow, wamSignature]);
 
+  /** Save one after the other, so that a slow older save never lands on top of a newer one. */
+  const save = useCallback(
+    (next: ProjectState): Promise<boolean> => {
+      const saved = saveQueue.current.then(async () => {
+        if (next === savedRef.current) return true;
+        try {
+          await editorApi.saveState(projectId, next);
+        } catch {
+          setSaveError(true);
+          setSaveAttempt((n) => n + 1);
+          return false;
+        }
+        savedRef.current = next;
+        setSavedState(next);
+        setSaveError(false);
+        return true;
+      });
+      saveQueue.current = saved.then(() => undefined);
+      return saved;
+    },
+    [projectId]
+  );
+
   /** Save first so generated tracks are added to the latest version of the project. */
   const openSongStudio = () => {
-    void editorApi
-      .saveState(projectId, state)
-      .catch(() => undefined)
-      .then(() => router.push(`/generate?project=${projectId}`));
+    void save(stateRef.current).then((saved) => {
+      if (saved) router.push(`/generate?project=${projectId}`);
+    });
   };
 
   /* ---------- Autosave ---------- */
 
   useEffect(() => {
     if (!ready || state === savedState) return;
-    const timer = setTimeout(() => {
-      editorApi
-        .saveState(projectId, state)
-        .then(() => {
-          setSavedState(state);
-          setSaveError(false);
-        })
-        .catch(() => setSaveError(true));
-    }, 800);
+    // After a failure, keep trying: the last edit may be the one that was not saved.
+    const timer = setTimeout(() => void save(state), saveError ? 4000 : 800);
     return () => clearTimeout(timer);
-  }, [ready, state, savedState, projectId]);
+  }, [ready, state, savedState, saveError, saveAttempt, save]);
+
+  // Leaving the editor within that pause must not lose the last edits.
+  useEffect(
+    () => () => {
+      if (savedRef.current && stateRef.current !== savedRef.current) void save(stateRef.current);
+    },
+    [save]
+  );
+
+  // Closing the tab cannot wait for a save, so the browser asks first.
+  useEffect(() => {
+    const ask = (event: BeforeUnloadEvent) => {
+      if (engine.isRecording() || (savedRef.current && stateRef.current !== savedRef.current)) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [engine]);
 
   /* ---------- Meters and clock ---------- */
 
@@ -1193,6 +1251,8 @@ export function EditorApp({
         return next;
       });
     }
+    await gestureDone();
+    if (!aliveRef.current) return false;
     let next = stateRef.current;
     for (const id of clipIds) next = applyJob(next, job, id);
     commit(next);
@@ -1234,6 +1294,7 @@ export function EditorApp({
         }
       }
     }
+    await gestureDone();
     if (!aliveRef.current || job.status !== "completed") return;
     const wasEmpty = stateRef.current.clips.length === 0;
     const next = applyArrangement(stateRef.current, job, at);
@@ -1577,10 +1638,13 @@ export function EditorApp({
       return;
     }
     setWorking(t("editor.working.savingRecording"));
+    let unsaved: File | null = null;
     try {
       const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       const file = new File([encodeWav(take.buffer, 24)], `Recording ${stamp.replace(/[^0-9]+/g, " ").trim().replace(/ /g, "-")}.wav`, { type: "audio/wav" });
+      unsaved = file;
       const asset = await editorApi.uploadAsset(projectId, file);
+      unsaved = null;
       if (!aliveRef.current) return;
       setAssets((prev) => new Map(prev).set(asset.id, asset));
       let current = stateRef.current;
@@ -1648,7 +1712,12 @@ export function EditorApp({
       const last = created[created.length - 1];
       select(new Set([last.id]), last.trackId);
     } catch (err) {
-      setNotice(errorMessage(err, t("editor.notice.recordingFailed")));
+      const error = errorMessage(err, t("editor.notice.recordingFailed"));
+      if (unsaved) {
+        // A performance cannot be repeated: hand the take over as a file.
+        downloadBlob(unsaved, unsaved.name);
+        setNotice(t("editor.notice.recordingKept", { error }));
+      } else setNotice(error);
     }
     setWorking(null);
   };
@@ -1984,18 +2053,20 @@ export function EditorApp({
       await captureWamStates();
       if (kind === "track" && chosen) {
         setWorking(t("editor.working.renderingTrack", { track: chosen.name }));
-        const buffer = await engine.render({ trackId: chosen.id });
+        const buffer = await engine.render({ trackId: chosen.id, state: stateRef.current });
         downloadBlob(encodeWav(buffer, 24), `${safeName} - ${clean(chosen.name)}.wav`);
       } else if (kind === "tracks") {
         const used = state.tracks.filter((t) => state.clips.some((c) => c.trackId === t.id));
         for (const [index, track] of used.entries()) {
           setWorking(t("editor.working.renderingEach", { track: track.name, index: index + 1, total: used.length }));
-          const buffer = await engine.render({ trackId: track.id });
+          const buffer = await engine.render({ trackId: track.id, state: stateRef.current });
           downloadBlob(encodeWav(buffer, 24), `${safeName} - ${clean(track.name)}.wav`);
         }
       } else {
         setWorking(t(kind === "range" ? "editor.working.renderingRange" : "editor.working.renderingMix"));
-        const buffer = await engine.render({ range: kind === "range" ? range : null });
+        // The session itself, not the engine's copy: that one is missing the parts a hardware
+        // keyboard is playing.
+        const buffer = await engine.render({ range: kind === "range" ? range : null, state: stateRef.current });
         const wav = encodeWav(buffer, kind === "wav32" ? 32 : 24);
         if (kind === "mp3" || kind === "flac") {
           setWorking(t("editor.working.encoding", { format: kind.toUpperCase() }));
@@ -2644,9 +2715,9 @@ export function EditorApp({
                   getPosition={getPosition}
                   playing={playing}
                   onSeek={seek}
-                  onGestureStart={() => dispatch({ type: "gestureStart" })}
+                  onGestureStart={startGesture}
                   onTransient={(next) => dispatch({ type: "transient", state: next })}
-                  onGestureEnd={() => dispatch({ type: "gestureEnd" })}
+                  onGestureEnd={endGesture}
                   onCommit={commit}
                   onContextMenu={(x, y, clipId, time) => setMenu({ x, y, clipId, time })}
                   onDropFiles={(files, time, trackId) => void importFiles(files, time, trackId)}
@@ -2706,8 +2777,8 @@ export function EditorApp({
               onSeek={seek}
               getPosition={getPosition}
               onNotes={(notes, phase) => {
-                if (phase === "start") dispatch({ type: "gestureStart" });
-                else if (phase === "end") dispatch({ type: "gestureEnd" });
+                if (phase === "start") startGesture();
+                else if (phase === "end") endGesture();
                 else {
                   const next = updateClips(stateRef.current, [primaryClip.id], (c) => ({ ...c, notes }));
                   if (phase === "move") dispatch({ type: "transient", state: next });

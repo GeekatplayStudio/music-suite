@@ -621,6 +621,14 @@ def _op_separate(ctx: _Context) -> _Outcome:
 def _separate_job(ctx: _Context) -> _Outcome:
     audio, sr = ctx.load()
     params = ctx.params
+
+    def cancelled() -> bool:
+        return song_service._is_cancelled(ctx.record["id"])
+
+    def stop_if_cancelled() -> None:
+        if cancelled():
+            raise EditorError("Stem extraction was cancelled.", 409)
+
     if "model" in params:
         report = ctx.span("process", 10, 85, f"Extracting with {params['model']}.")
         report(0.0)
@@ -630,7 +638,7 @@ def _separate_job(ctx: _Context) -> _Outcome:
             params["model"],
             params["prompt"],
             report,
-            cancelled=lambda: song_service._is_cancelled(ctx.record["id"]),
+            cancelled=cancelled,
         )
     else:
         count, part = params["stems"], params["part"]
@@ -650,7 +658,12 @@ def _separate_job(ctx: _Context) -> _Outcome:
             ]
             added = " + " + " + ".join(extra) if extra else ""
             what = f"Separating {count} stems{added} with {planned}."
-        report = ctx.span("process", 10, 85, what)
+        show = ctx.span("process", 10, 85, what)
+
+        def report(fraction: float) -> None:
+            stop_if_cancelled()  # The separators have no stop of their own.
+            show(fraction)
+
         report(0.0)
         stems, engine = separation.separate(
             audio,
@@ -661,6 +674,7 @@ def _separate_job(ctx: _Context) -> _Outcome:
             lead_backing_pass=params["lead_backing"],
             part=part,
         )
+    stop_if_cancelled()
     ctx.progress("write", 88, "Writing stems.")
     created = [ctx.save(stem, sr, name, source="stem", label=name) for name, stem in stems.items()]
     return created, {"engine": engine}

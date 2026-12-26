@@ -6,7 +6,7 @@ export const editor = {
     back: "Back to projects"
   },
   save: {
-    failed: "Save failed — retrying on next edit",
+    failed: "Save failed — trying again…",
     saved: "Saved",
     saving: "Saving…"
   },
@@ -273,6 +273,7 @@ export const editor = {
     nothingRecorded: "Nothing was recorded.",
     beforePunch: "The recording stopped before the punch-in range began.",
     recordingFailed: "The recording could not be saved.",
+    recordingKept: "{error} It was saved to your downloads folder instead: add it to the session from there.",
     partNoNotes: "That part has no notes to play out.",
     midiOutMissing: "The keyboard's MIDI output is not connected.",
     settingLevel: "Setting the keyboard's level for {part}…",

@@ -2588,3 +2588,68 @@ def test_a_clip_becomes_an_analysis_run(client: TestClient, tmp_path: Path, monk
         assert bad.status_code == 404
     finally:
         api_main.app.dependency_overrides.pop(api_main.get_db, None)
+
+
+def test_an_album_cancelled_while_its_lyrics_are_written_generates_nothing(
+    client: TestClient, album_env, fake, monkeypatch
+) -> None:
+    album = _album(client, write_lyrics=True).json()
+
+    def write(_request: dict[str, Any]) -> dict[str, Any]:
+        albums.cancel(album["id"])
+        return {"brief": {"caption": "synth-pop"}}
+
+    monkeypatch.setattr(albums.writer, "write", write)
+    albums.run_pending()
+    finished = client.get(f"/generation/albums/{album['id']}").json()
+    assert finished["status"] == "cancelled" and fake.calls == []
+    assert {t["status"] for t in finished["tracks"]} == {"cancelled"}
+
+
+def test_waiting_for_memory_does_not_write_the_lyrics_again(
+    client: TestClient, album_env, monkeypatch
+) -> None:
+    written: list[int] = []
+    refusals = iter([True] * 5 + [False])
+
+    def write(_request: dict[str, Any]) -> dict[str, Any]:
+        written.append(1)
+        return {"brief": {"caption": "synth-pop"}}
+
+    real = albums.service.run
+
+    def run(*args: Any) -> Any:
+        if next(refusals):
+            raise EditorError("Not enough free memory.", 503)
+        return real(*args)
+
+    monkeypatch.setattr(albums.writer, "write", write)
+    monkeypatch.setattr(albums.service, "run", run)
+    album = _album(client, write_lyrics=True, tracks=[{"idea": "one"}]).json()
+    albums.run_pending()
+    assert client.get(f"/generation/albums/{album['id']}").json()["status"] == "done"
+    assert len(written) == 1 and len(album_env) == 5
+
+
+def test_an_album_cut_off_by_closing_the_app_carries_on(
+    client: TestClient, album_env, fake, monkeypatch
+) -> None:
+    real = albums.service.run
+
+    def stopped(*_args: Any) -> Any:
+        albums.stop()  # What the API does on the way out, just before the engine is stopped.
+        raise EditorError("The AI engine stopped while generating.", 502)
+
+    monkeypatch.setattr(albums.service, "run", stopped)
+    album = _album(client).json()
+    try:
+        albums.run_pending()
+        cut_off = client.get(f"/generation/albums/{album['id']}").json()
+        assert cut_off["status"] == "running"
+        assert {t["status"] for t in cut_off["tracks"]} == {"queued"}
+        monkeypatch.setattr(albums.service, "run", real)
+        albums.resume_on_startup()
+        albums.run_pending()
+    finally:
+        albums._STOP.clear()
+    assert client.get(f"/generation/albums/{album['id']}").json()["status"] == "done"
