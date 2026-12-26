@@ -388,12 +388,13 @@ La page `/editor` affiche vos sessions :
 
 - **Nouvelle session :** tapez un nom (ou laissez vide pour obtenir « Session sans titre ») et cliquez sur **Nouvelle session** ou appuyez sur Entrée.
 - **Ouvrir un fichier de projet… :** ouvre un fichier `.musicsuite.zip` enregistré avec « Exporter → Projet entier », comme nouvelle session. Vos sessions existantes ne sont pas touchées.
-- **Liste des sessions :** cliquez sur une session pour l'ouvrir. L'icône de corbeille demande **Supprimer** ou **Garder**. **La suppression d'une session est définitive** : elle ne peut pas être annulée.
+- **Liste des sessions :** la session modifiée en dernier apparaît en premier. Chaque ligne indique son nombre de pistes, sa durée et sa dernière modification, pour distinguer facilement les sessions qui portent le même nom. Cliquez n'importe où sur une ligne (ou sur **Ouvrir**) pour l'ouvrir.
+- **Supprimer :** l'icône de corbeille d'une ligne demande **Supprimer** ou **Garder**. Pour en supprimer plusieurs à la fois, cochez leurs cases (ou **Tout sélectionner**) puis appuyez sur **Supprimer la sélection** ; une confirmation est demandée avant toute suppression. **La suppression d'une session est définitive** : elle ne peut pas être annulée, et ses enregistrements sont supprimés avec elle. Si une session est ouverte dans une autre fenêtre, fermez-la d'abord.
 
 Quand un morceau est envoyé ici depuis un autre espace de travail, la page demande **Où placer « nom » ?** :
 
 - **Le séparer en stems à l'ouverture**, et **jusqu'où** : autant que cet ordinateur le permet, 2, 4 ou 6 stems, ou « Tout » (12 stems avec les éléments de la batterie et la voix lead/les chœurs, ce qui nécessite la séparation de stems par IA).
-- **Nouvelle session « nom »**, ou **Ajouter ici** sur une session existante. Le morceau est ajouté sur une nouvelle piste à 0:00 ; rien de ce qui s'y trouve déjà n'est remplacé.
+- **Nouvelle session « nom »**, ou cliquez sur la ligne d'une session existante (**Ajouter ici**). Le morceau est ajouté sur une nouvelle piste à 0:00 ; rien de ce qui s'y trouve déjà n'est remplacé. Les sessions peuvent aussi être supprimées ici, comme dans la liste des sessions, sauf celle d'où vient le morceau.
 
 <a id="the-editor-screen"></a>
 ### L'écran de l'éditeur

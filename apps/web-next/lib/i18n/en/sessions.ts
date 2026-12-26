@@ -10,12 +10,27 @@ export const sessions = {
   empty: "No sessions yet. Create one above, or open a song from the Music Suite workspace.",
   deleteNamed: "Delete {name}",
   deleteSession: "Delete session",
+  open: "Open",
+  tracks: { one: "{n} track", other: "{n} tracks" },
+  noTracks: "No tracks yet",
+  edited: "edited {date}",
+  selectNamed: "Select {name}",
+  selectAll: "Select all",
+  selected: { one: "{n} selected", other: "{n} selected" },
+  deleteSelected: "Delete selected",
+  clearSelection: "Clear",
+  confirmMany: {
+    one: "Delete {n} session and its recordings? This cannot be undone.",
+    other: "Delete {n} sessions and their recordings? This cannot be undone."
+  },
+  homeLocked: "The song comes from this session, so it cannot be deleted here.",
   errors: {
     load: "Could not load projects.",
     create: "The project could not be created.",
     open: "The project file could not be opened.",
     place: "The song could not be added to the session.",
-    delete: "The project could not be deleted."
+    delete: "The project could not be deleted.",
+    deleteSome: "Some sessions could not be deleted."
   },
   place: {
     region: "Where should the song go",

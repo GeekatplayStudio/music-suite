@@ -388,12 +388,13 @@ Beim Öffnen von `/editor` siehst du deine Sessions:
 
 - **Neue Session:** Gib einen Namen ein (oder lass ihn leer für "Unbenannte Session") und drücke **Neue Session** oder Enter.
 - **Projektdatei öffnen…:** öffnet eine mit Exportieren → Ganzes Projekt gespeicherte `.musicsuite.zip` als neue Session. Deine vorhandenen Sessions bleiben unberührt.
-- **Session-Liste:** Klicke auf eine Session, um sie zu öffnen. Das Papierkorb-Symbol fragt **Löschen** oder **Behalten**. **Das Löschen einer Session ist endgültig**: Es lässt sich nicht rückgängig machen.
+- **Session-Liste:** Die zuletzt bearbeitete Session steht oben. Jede Zeile zeigt, wie viele Spuren sie hat, wie lang sie ist und wann sie zuletzt bearbeitet wurde, sodass sich Sessions mit gleichem Namen leicht unterscheiden lassen. Klicke irgendwo auf eine Zeile (oder auf **Öffnen**), um sie zu öffnen.
+- **Löschen:** Das Papierkorb-Symbol einer Zeile fragt **Löschen** oder **Behalten**. Um mehrere auf einmal zu löschen, setze ihre Häkchen (oder **Alle auswählen**) und drücke **Ausgewählte löschen**; vor dem Entfernen wird noch einmal nachgefragt. **Das Löschen einer Session ist endgültig**: Es lässt sich nicht rückgängig machen, und ihre Aufnahmen werden mit gelöscht. Ist eine Session in einem anderen Fenster offen, schließe sie dort zuerst.
 
 Wenn ein Song aus einem anderen Arbeitsbereich hierher geschickt wird, fragt die Seite **Wohin soll "Name"?**:
 
 - **Beim Öffnen in Stems trennen** und **wie weit**: so viele, wie dieser Computer schafft, 2, 4 oder 6 Stems oder Alles (12 Stems mit einzelnen Drum-Teilen und Lead-/Backing-Gesang; dafür wird KI-Stem-Trennung gebraucht).
-- **Neue Session "Name"** oder **Hier hinzufügen** bei einer vorhandenen Session. Der Song kommt auf eine neue Spur bei 0:00; nichts Vorhandenes wird ersetzt.
+- **Neue Session "Name"** oder ein Klick auf die Zeile einer vorhandenen Session (**Hier hinzufügen**). Der Song kommt auf eine neue Spur bei 0:00; nichts Vorhandenes wird ersetzt. Auch hier lassen sich Sessions löschen, genau wie in der Session-Liste, außer der, aus der der Song stammt.
 
 <a id="the-editor-screen"></a>
 ### Der Editor-Bildschirm

@@ -12,12 +12,27 @@ export const sessions: Dictionary["sessions"] = {
   empty: "Aucune session pour l'instant. Créez-en une ci-dessus ou ouvrez un morceau depuis l'espace de travail Music Suite.",
   deleteNamed: "Supprimer {name}",
   deleteSession: "Supprimer la session",
+  open: "Ouvrir",
+  tracks: { one: "{n} piste", other: "{n} pistes" },
+  noTracks: "Pas encore de piste",
+  edited: "modifiée le {date}",
+  selectNamed: "Sélectionner {name}",
+  selectAll: "Tout sélectionner",
+  selected: { one: "{n} sélectionnée", other: "{n} sélectionnées" },
+  deleteSelected: "Supprimer la sélection",
+  clearSelection: "Désélectionner",
+  confirmMany: {
+    one: "Supprimer {n} session et ses enregistrements ? C'est définitif.",
+    other: "Supprimer {n} sessions et leurs enregistrements ? C'est définitif."
+  },
+  homeLocked: "Le morceau vient de cette session : elle ne peut pas être supprimée ici.",
   errors: {
     load: "Impossible de charger les projets.",
     create: "Le projet n'a pas pu être créé.",
     open: "Le fichier de projet n'a pas pu être ouvert.",
     place: "Le morceau n'a pas pu être ajouté à la session.",
-    delete: "Le projet n'a pas pu être supprimé."
+    delete: "Le projet n'a pas pu être supprimé.",
+    deleteSome: "Certaines sessions n'ont pas pu être supprimées."
   },
   place: {
     region: "Où placer le morceau",

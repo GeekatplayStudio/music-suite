@@ -388,12 +388,13 @@ Al abrir `/editor` ves tus sesiones:
 
 - **Nueva sesión:** escribe un nombre (o déjalo vacío para "Sesión sin título") y pulsa **Nueva sesión** o Enter.
 - **Abrir un archivo de proyecto…:** abre como sesión nueva un `.musicsuite.zip` guardado con Exportar → Proyecto completo. Tus sesiones existentes no se tocan.
-- **Lista de sesiones:** haz clic en una sesión para abrirla. El icono de la papelera pregunta **Eliminar** o **Conservar**. **Eliminar una sesión es permanente**: no se puede deshacer.
+- **Lista de sesiones:** primero aparece la sesión en la que trabajaste por última vez. Cada fila muestra cuántas pistas tiene, cuánto dura y cuándo se editó por última vez, así que las sesiones con el mismo nombre se distinguen fácilmente. Haz clic en cualquier parte de una fila (o en **Abrir**) para abrirla.
+- **Eliminar:** el icono de la papelera de una fila pregunta **Eliminar** o **Conservar**. Para eliminar varias a la vez, marca sus casillas (o **Seleccionar todas**) y pulsa **Eliminar las seleccionadas**; se pide confirmación una vez más antes de borrar nada. **Eliminar una sesión es permanente**: no se puede deshacer, y sus grabaciones se borran con ella. Si una sesión está abierta en otra ventana, ciérrala allí primero.
 
 Cuando se envía aquí una canción desde otra área de trabajo, la página pregunta **¿Adónde va "nombre"?**:
 
 - **Separarla en stems al abrirla**, y **hasta dónde**: tantos como pueda este equipo, 2, 4 o 6 stems, o Todo (12 stems con las piezas de la batería y la voz principal y los coros por separado, lo que necesita la separación de stems con IA).
-- **Nueva sesión "nombre"**, o **Añadir aquí** en una sesión existente. La canción se añade en una pista nueva en 0:00; no se sustituye nada de lo que ya hay.
+- **Nueva sesión "nombre"**, o haz clic en la fila de una sesión existente (**Añadir aquí**). La canción se añade en una pista nueva en 0:00; no se sustituye nada de lo que ya hay. Aquí también se pueden eliminar sesiones, igual que en la lista de sesiones, salvo aquella de la que viene la canción.
 
 <a id="the-editor-screen"></a>
 ### La pantalla del editor

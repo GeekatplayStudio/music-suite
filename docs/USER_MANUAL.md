@@ -388,12 +388,13 @@ Opening `/editor` shows your sessions:
 
 - **New session:** type a name (or leave it blank for "Untitled session") and press **New session** or Enter.
 - **Open a project file…:** opens a `.musicsuite.zip` saved with Export → Whole project, as a new session. Your existing sessions are not touched.
-- **Sessions list:** click a session to open it. The trash icon asks **Delete** or **Keep**. **Deleting a session is permanent**: it cannot be undone.
+- **Sessions list:** the session you worked on last comes first. Each row shows how many tracks it has, how long it runs and when it was last edited, so sessions with the same name are easy to tell apart. Click anywhere on a row (or **Open**) to open it.
+- **Deleting:** the trash icon on a row asks **Delete** or **Keep**. To delete several at once, tick their boxes (or **Select all**) and press **Delete selected**; it asks once more before anything is removed. **Deleting a session is permanent**: it cannot be undone, and its recordings go with it. If a session is open in another window, close it there first.
 
 When a song is sent here from another workspace, the page asks **Where should "name" go?**:
 
 - **Split it into stems when it opens**, and **how far**: as many as this computer can, 2, 4 or 6 stems, or Everything (12 stems with drum pieces and lead/backing vocals, which needs AI stem separation).
-- **New session "name"**, or **Add here** on an existing session. The song is added on a new track at 0:00; nothing already there is replaced.
+- **New session "name"**, or click an existing session's row (**Add here**). The song is added on a new track at 0:00; nothing already there is replaced. Sessions can be deleted here too, the same way as on the sessions list, except the one the song comes from.
 
 <a id="the-editor-screen"></a>
 ### The editor screen

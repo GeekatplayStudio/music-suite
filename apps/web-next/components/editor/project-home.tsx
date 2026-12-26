@@ -1,12 +1,13 @@
 "use client";
 
-import { AudioWaveform, FolderOpen, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
+import { FolderOpen, Loader2, Plus, Scissors } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AppPrefs } from "@/components/app-prefs";
 import { ActionButton, fieldClass } from "@/components/editor/controls";
+import { SessionList } from "@/components/editor/session-list";
 import { editorApi } from "@/lib/editor/api";
 import { type Capabilities, type ProjectSummary } from "@/lib/editor/types";
 import { type Incoming, type SplitDepth, placeIncoming } from "@/lib/handoff";
@@ -22,7 +23,7 @@ interface ProjectHomeProps {
 
 export function ProjectHome({ incoming, split: splitInitially, depth: depthInitially }: ProjectHomeProps) {
   const router = useRouter();
-  const { t, tp, locale } = useI18n();
+  const { t, tp } = useI18n();
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,6 @@ export function ProjectHome({ incoming, split: splitInitially, depth: depthIniti
   const [depth, setDepth] = useState<SplitDepth>(depthInitially);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,22 +89,14 @@ export function ProjectHome({ incoming, split: splitInitially, depth: depthIniti
     }
   };
 
-  const remove = async (id: string) => {
-    try {
-      await editorApi.deleteProject(id);
-      setProjects((list) => (list ?? []).filter((p) => p.id !== id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("sessions.errors.delete"));
-    }
-    setConfirmId(null);
-  };
+  const deleted = (ids: string[]) => setProjects((list) => (list ?? []).filter((p) => !ids.includes(p.id)));
 
   const songName = incoming?.name || t("sessions.place.thisSong");
   const home = incoming && incoming.kind === "clip" ? incoming.projectId : null;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 py-10">
-      <header className="flex items-center justify-between gap-4">
+      <header className="space-y-4">
         <div>
           <p className="display-font text-2xl font-semibold text-slate-100">
             {t("common.appName")} <span className="text-cyan-300">/ {t("sessions.title")}</span>
@@ -113,6 +105,7 @@ export function ProjectHome({ incoming, split: splitInitially, depth: depthIniti
             {t("sessions.tagline")}
           </p>
         </div>
+        <nav className="flex flex-wrap items-center gap-2">
         <Link
           href="/generate"
           className="shrink-0 rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-slate-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-300"
@@ -141,6 +134,7 @@ export function ProjectHome({ incoming, split: splitInitially, depth: depthIniti
           {t("common.back")}
         </Link>
         <AppPrefs />
+        </nav>
       </header>
 
       {error ? (
@@ -217,21 +211,15 @@ export function ProjectHome({ incoming, split: splitInitially, depth: depthIniti
             {projects === null && !error ? (
               <p className="mt-2 text-sm text-slate-400">{t("common.loading")}</p>
             ) : projects && projects.length ? (
-              <ul className="mt-2 space-y-2">
-                {projects.map((project) => (
-                  <li key={project.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-2">
-                    <AudioWaveform className="ml-1 h-5 w-5 shrink-0 text-cyan-300" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-100">{project.name}</span>
-                    <span className="hidden shrink-0 text-xs text-slate-400 sm:inline">
-                      {new Date(project.updated_at).toLocaleString(locale)}
-                    </span>
-                    <ActionButton disabled={placing !== null} onClick={() => void place(project.id)}>
-                      {placing === project.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                      {project.id === home ? t("sessions.place.openHere") : t("sessions.place.addHere")}
-                    </ActionButton>
-                  </li>
-                ))}
-              </ul>
+              <SessionList
+                projects={projects}
+                mode="place"
+                homeId={home}
+                placing={placing}
+                onPlace={(id) => void place(id)}
+                onDeleted={deleted}
+                onError={setError}
+              />
             ) : projects ? (
               <p className="mt-2 text-sm text-slate-400">{t("sessions.place.noOthers")}</p>
             ) : null}
@@ -279,40 +267,7 @@ export function ProjectHome({ incoming, split: splitInitially, depth: depthIniti
             {projects === null && !error ? (
               <p className="mt-3 text-sm text-slate-400">{t("common.loading")}</p>
             ) : projects && projects.length ? (
-              <ul className="mt-3 space-y-2">
-                {projects.map((project) => (
-                  <li key={project.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-2">
-                    <Link
-                      href={`/editor?project=${project.id}`}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-300"
-                    >
-                      <AudioWaveform className="h-5 w-5 shrink-0 text-cyan-300" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-100">{project.name}</span>
-                      <span className="shrink-0 text-xs text-slate-400">
-                        {new Date(project.updated_at).toLocaleString(locale)}
-                      </span>
-                    </Link>
-                    {confirmId === project.id ? (
-                      <>
-                        <ActionButton variant="danger" onClick={() => void remove(project.id)}>
-                          {t("common.delete")}
-                        </ActionButton>
-                        <ActionButton onClick={() => setConfirmId(null)}>{t("common.keep")}</ActionButton>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        aria-label={t("sessions.deleteNamed", { name: project.name })}
-                        title={t("sessions.deleteSession")}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-rose-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-300"
-                        onClick={() => setConfirmId(project.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <SessionList projects={projects} mode="open" onDeleted={deleted} onError={setError} />
             ) : projects ? (
               <p className="mt-3 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center text-sm text-slate-400">
                 {t("sessions.empty")}

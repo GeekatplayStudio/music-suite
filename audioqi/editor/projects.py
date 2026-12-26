@@ -154,9 +154,25 @@ def list_projects() -> list[dict[str, Any]]:
             continue
         record = read_json_safe(child / "project.json")
         if record is not None and record.get("id") == child.name:
-            found.append(_summary(record))
-    found.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+            found.append({**_summary(record), **_contents(record.get("state"))})
+    # The session worked on last comes first: the date the list shows.
+    found.sort(key=lambda item: str(item.get("updated_at") or ""), reverse=True)
     return found
+
+
+def _contents(state: Any) -> dict[str, Any]:
+    """How many tracks a session has and how long its timeline runs, so sessions with the
+    same name can be told apart in the list."""
+    state = state if isinstance(state, dict) else {}
+    tracks = state.get("tracks")
+    clips = state.get("clips")
+    end = 0.0
+    for clip in clips if isinstance(clips, list) else []:
+        try:
+            end = max(end, float(clip.get("start") or 0) + float(clip.get("duration") or 0))
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return {"tracks": len(tracks) if isinstance(tracks, list) else 0, "seconds": round(end, 1)}
 
 
 def create_project(name: Any) -> dict[str, Any]:
@@ -212,10 +228,36 @@ def touch_project(project_id: str) -> None:
         _update(project_id)
 
 
+#: How long a delete waits for a session's files to be let go (another request reading them).
+DELETE_WAIT_SECONDS = 10.0
+
+
 def delete_project(project_id: str) -> None:
+    """Delete a session completely, or not at all.
+
+    Windows cannot remove a file another request still has open, and removing the files one by
+    one could then leave the session half there while reporting it deleted. The folder is moved
+    aside in one step first (retried while a file is busy); only then are its files removed.
+    """
     path = require_project(project_id)
     with _LOCK:
-        shutil.rmtree(path, ignore_errors=True)
+        trash = path.with_name(f".deleted-{project_id}-{uuid4().hex[:8]}")
+        deadline = time.monotonic() + DELETE_WAIT_SECONDS
+        while True:
+            try:
+                path.rename(trash)
+                break
+            except OSError as exc:
+                if time.monotonic() >= deadline:
+                    raise EditorError(
+                        "This session's files are in use. Close it in other windows and try again.",
+                        409,
+                    ) from exc
+                time.sleep(0.25)
+        shutil.rmtree(trash, ignore_errors=True)
+        # Leftovers from earlier deletes that could not finish (the session is already gone).
+        for old in path.parent.glob(".deleted-*"):
+            shutil.rmtree(old, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------- project files

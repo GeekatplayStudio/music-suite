@@ -5,6 +5,8 @@
 
 /** Messages the backend sends word for word. */
 export const EXACT: Record<string, string> = {
+  // Studio Editor sessions (editor/projects.py).
+  "This session's files are in use. Close it in other windows and try again.": "Файлы этой сессии заняты. Закройте её в других окнах и попробуйте снова.",
   // Lyrics helper and style improver (generation/writer.py).
   "No language model is available to improve the style. Start Ollama, or install the local music engine.": "Нет языковой модели, чтобы улучшить стиль. Запустите Ollama или установите локальный музыкальный движок.",
   "The style could not be improved. Try rewording it.": "Не удалось улучшить стиль. Попробуйте сформулировать иначе.",

@@ -12,12 +12,27 @@ export const sessions: Dictionary["sessions"] = {
   empty: "Noch keine Sessions. Lege oben eine an oder öffne einen Song aus dem Music-Suite-Arbeitsbereich.",
   deleteNamed: "{name} löschen",
   deleteSession: "Session löschen",
+  open: "Öffnen",
+  tracks: { one: "{n} Spur", other: "{n} Spuren" },
+  noTracks: "Noch keine Spuren",
+  edited: "bearbeitet am {date}",
+  selectNamed: "{name} auswählen",
+  selectAll: "Alle auswählen",
+  selected: { one: "{n} ausgewählt", other: "{n} ausgewählt" },
+  deleteSelected: "Ausgewählte löschen",
+  clearSelection: "Auswahl aufheben",
+  confirmMany: {
+    one: "{n} Session mit ihren Aufnahmen löschen? Das lässt sich nicht rückgängig machen.",
+    other: "{n} Sessions mit ihren Aufnahmen löschen? Das lässt sich nicht rückgängig machen."
+  },
+  homeLocked: "Der Song stammt aus dieser Session, deshalb kann sie hier nicht gelöscht werden.",
   errors: {
     load: "Projekte konnten nicht geladen werden.",
     create: "Das Projekt konnte nicht angelegt werden.",
     open: "Die Projektdatei konnte nicht geöffnet werden.",
     place: "Der Song konnte der Session nicht hinzugefügt werden.",
-    delete: "Das Projekt konnte nicht gelöscht werden."
+    delete: "Das Projekt konnte nicht gelöscht werden.",
+    deleteSome: "Einige Sessions konnten nicht gelöscht werden."
   },
   place: {
     region: "Wohin der Song soll",

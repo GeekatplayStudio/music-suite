@@ -144,6 +144,9 @@ export interface ProjectSummary {
   name: string;
   created_at: string;
   updated_at: string;
+  /** In the session list only: how many tracks, and how long the timeline runs. */
+  tracks?: number;
+  seconds?: number;
 }
 
 export interface ProjectDetail extends ProjectSummary {

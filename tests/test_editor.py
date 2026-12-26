@@ -152,7 +152,7 @@ def test_project_lifecycle(client: TestClient) -> None:
 
     listing = client.get("/editor/projects").json()
     assert [item["id"] for item in listing] == [second, created["id"]]
-    assert set(listing[0]) == {"id", "name", "created_at", "updated_at"}
+    assert set(listing[0]) == {"id", "name", "created_at", "updated_at", "tracks", "seconds"}
 
     pid = created["id"]
     state = {"tracks": [{"id": 1, "clips": []}], "zoom": 2.5}
@@ -171,6 +171,57 @@ def test_project_lifecycle(client: TestClient) -> None:
     assert client.delete(f"/editor/projects/{pid}").status_code == 404
     assert not (projects.editor_root() / pid).exists()
     assert (projects.editor_root() / second).is_dir()
+
+
+def test_session_list_shows_what_is_in_each_session_newest_edit_first(client: TestClient) -> None:
+    """Sessions often share a name (the song's file name): tracks and length tell them apart."""
+    older, newer = _project(client, "Song.mp3"), _project(client, "Song.mp3")
+    state = {
+        "tracks": [{"id": "a"}, {"id": "b"}],
+        "clips": [
+            {"start": 10, "duration": 177.52},
+            {"start": 0, "duration": 30},
+            "bad",
+            {"start": "x"},
+        ],
+    }
+    assert client.post(f"/editor/projects/{older}/state", json=state).status_code == 200
+    listing = client.get("/editor/projects").json()
+    assert [item["id"] for item in listing] == [older, newer]  # Edited last, so it comes first.
+    assert (listing[0]["tracks"], listing[0]["seconds"]) == (2, 187.5)
+    assert (listing[1]["tracks"], listing[1]["seconds"]) == (0, 0.0)
+
+
+def test_deleting_a_session_whose_files_are_busy_is_all_or_nothing(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses to remove a file another request has open: the delete used to report
+    success and leave the session in the list."""
+    pid = _project(client, "Busy")
+    folder = projects.editor_root() / pid
+    real = Path.rename
+    refusals = iter([True, True, False])
+
+    def rename(self: Path, target: Path) -> Path:
+        if self == folder and next(refusals):
+            raise PermissionError(32, "The process cannot access the file")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr(projects.time, "sleep", lambda _s: None)
+    assert client.delete(f"/editor/projects/{pid}").json() == {"deleted": True}
+    assert not folder.exists() and client.get("/editor/projects").json() == []
+    assert not list(projects.editor_root().glob(".deleted-*"))
+
+    # Still busy when the wait is over: nothing is removed and the user is told.
+    pid = _project(client, "Still busy")
+    folder = projects.editor_root() / pid
+    refusals = iter(lambda: True, None)
+    monkeypatch.setattr(projects, "DELETE_WAIT_SECONDS", 0.0)
+    reply = client.delete(f"/editor/projects/{pid}")
+    assert reply.status_code == 409 and "in use" in reply.json()["detail"]
+    assert (folder / "project.json").is_file()
+    assert [item["id"] for item in client.get("/editor/projects").json()] == [pid]
 
 
 @pytest.mark.parametrize("name", ["", "   ", "x" * 121, 5, None])
